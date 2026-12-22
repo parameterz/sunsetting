@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Days to go in color</title>
+<meta name="claude:search" content="A minimal retirement countdown. One large number shows the days left until December 31, 2027, above a calendar of small squares, one per day, that fill in as time passes. Toggles switch between all days and working days, and between six color palettes: a white, black and red Swiss one, four built on navy, blue, yellow and gold, and one in teal, tan and maroon. After the date it counts days retired instead. Swiss style, flat color, Helvetica.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.classless.min.css">
+<style>
+/* Pico for the base. Swiss is the deck.js theme; The rest are fixed palettes, one block each. */
+:root{
+  --navy:#182B49; --blue:#00629B; --yellow:#FFCD00; --gold:#C69214; --turquoise:#00C6D7;
+  --sand:#F5F0E6; --stone:#B6B1A9; --white:#fff;
+  --black:#000; --gray:#ccc; --red:#c00;
+  --teal:#00A0AF; --tan:#D4B268; --maroon:#800000}
+/* bg page, ink title and text, num big number, rule line, on active toggle, past / empty / today / last squares */
+:root{color-scheme:light;
+  --bg:var(--white); --ink:var(--navy); --text:var(--ink); --num:var(--blue); --rule:var(--yellow); --on:var(--blue);
+  --past:var(--blue); --empty:var(--stone); --today:var(--yellow); --last:var(--navy)}
+:root[data-palette=swiss]{color-scheme:light dark;   /* the only one that follows dark mode */
+  --bg:light-dark(#fff,#111); --ink:light-dark(#000,#f4f4f4); --text:light-dark(#444,#bbb);
+  --num:light-dark(#c00,#ff5247); --on:var(--num); --today:var(--num); --last:var(--ink);
+  --rule:light-dark(#ccc,#444); --empty:var(--rule); --past:light-dark(#bbb,#555)}
+:root[data-palette=swiss][data-theme=light]{color-scheme:light}
+:root[data-palette=swiss][data-theme=dark]{color-scheme:dark}
+:root[data-palette=formal]{color-scheme:dark;
+  --bg:var(--navy); --ink:var(--white); --num:var(--gold); --rule:var(--stone); --on:var(--gold);
+  --past:var(--stone); --empty:var(--stone); --today:var(--gold); --last:var(--white)}
+:root[data-palette=mono]{
+  --bg:var(--sand); --rule:var(--turquoise); --today:var(--turquoise)}
+:root[data-palette=turquoise]{color-scheme:dark;
+  --bg:var(--blue); --ink:var(--white); --num:var(--yellow); --rule:var(--turquoise); --on:var(--yellow);
+  --past:var(--turquoise); --empty:var(--turquoise); --today:var(--yellow); --last:var(--white)}
+:root[data-palette=teal]{
+  --ink:var(--maroon); --text:#444; --num:var(--teal); --rule:var(--tan); --on:var(--maroon);
+  --past:var(--teal); --empty:var(--tan); --today:var(--maroon); --last:var(--maroon)}
+html,body{background:var(--bg)!important}
+body{color:var(--text);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+body>main{max-width:760px;margin:0 auto;padding:clamp(24px,6vh,72px) 20px}
+h1{margin:0;padding-bottom:.4em;border-bottom:3px solid var(--rule);color:var(--ink);font-size:2rem;font-weight:bold;line-height:1.1}
+#n{margin:.12em 0 .1em -.04em;color:var(--num);font-size:min(46vw,17rem);font-weight:bold;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#when{color:var(--text);margin:0 0 1.25rem;font-size:1.25rem;line-height:1.4}
+.pick{display:flex;justify-content:flex-start;box-shadow:none;gap:1.5rem;margin:0 0 1.5rem}
+.pick[hidden]{display:none}
+.pick button{flex:none;width:auto;transition:none;min-height:44px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text);font-size:1rem}
+.pick button[aria-pressed=true]{color:var(--on);font-weight:bold}
+.pick button:hover{text-decoration:underline}
+.pick button:focus-visible{outline:2px solid var(--on);outline-offset:3px}
+#cal{display:grid;gap:3px}
+.m{display:grid;grid-template-columns:2.6rem repeat(31,minmax(0,1fr));gap:3px;align-items:center}
+.m b{color:var(--text);font-size:.8125rem;font-weight:normal;line-height:1}
+.m i{aspect-ratio:1;border:1px solid var(--empty)}
+.m .past{background:var(--past);border-color:var(--past)}
+.work .off{opacity:.22}
+.m .today{opacity:1;background:var(--today);border-color:var(--today)}
+.m .last{border:2px solid var(--last)}
+.m .last.past,.m .last.today{background:var(--today);border-color:var(--today)}
+#palettes{flex-wrap:wrap;gap:.25rem 1rem;margin:2.5rem 0 0}
+#palettes button{display:flex;align-items:center;gap:.5rem;font-size:.9375rem}
+#palettes span{display:flex;border:1px solid var(--stone)}
+#palettes i{width:7px;height:16px}
+@media(max-width:600px){#palettes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Days to go</h1>
+  <p id="n" aria-live="polite"></p>
+  <p id="when"></p>
+  <div id="mode" class="pick" role="group" aria-label="Which days to count">
+    <button type="button" id="all">All days</button>
+    <button type="button" id="work">Working days</button>
+  </div>
+  <div id="cal" role="img"></div>
+  <div id="palettes" class="pick" role="group" aria-label="Color palette"></div>
+</main>
+<script>
+{
+  // Change these and everything else follows. Dates are [year, month, day]
+  const START = [2026, 12, 21];
+  const LAST  = [2027, 12, 31];
+  const WORK  = [2, 3, 4, 5];   // working weekdays: 0 = Sunday ... 6 = Saturday
+
+  // Whole-day numbers, so daylight saving can't throw the count off
+  const day = (y, m, d) => Date.UTC(y, m - 1, d) / 864e5;
+  const fmt = (n, o) => new Date(n * 864e5).toLocaleDateString('en-US', {timeZone: 'UTC', ...o});
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const $ = id => document.getElementById(id);
+  const start = day(...START), last = day(...LAST);
+  const lastText = fmt(last, {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'});
+  // id, label, swatch colors
+  const PALETTES = [
+    ['swiss',     'Swiss',         'black gray red white'],
+    ['classic',   'Classic',       'navy blue yellow white'],
+    ['formal',    'Formal',        'navy gold stone white'],
+    ['mono',      'Mono',          'navy blue turquoise sand'],
+    ['turquoise', 'Turquoise',     'navy blue turquoise yellow'],
+    ['teal',      'Teal',          'teal tan maroon white']];
+  const works = n => WORK.includes(new Date(n * 864e5).getUTCDay());
+  let shown, work = false;
+  try { work = localStorage.getItem('count') === 'work'; } catch {}
+
+  function draw() {
+    const now = new Date();
+    const today = day(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    if (today === shown) return;
+    shown = today;
+
+    const left = last - today, on = work && left > 0;
+    let n = Math.abs(left);
+    if (on) { n = 0; for (let k = today + 1; k <= last; k++) n += works(k); }   // after today, through the last day
+    const title = left > 0 ? (on ? 'Working day' : 'Day') + (n === 1 ? '' : 's') + ' to go'
+                : left === 0 ? 'Last day' : (n === 1 ? 'Day retired' : 'Days retired');
+    $('title').textContent = title;
+    document.title = left ? `${n} ${title.toLowerCase()}` : title;
+    $('n').textContent = n;
+
+    const per = on ? WORK.length : 7, weeks = Math.floor(n / per), rest = n % per;
+    const span = [weeks && plural(weeks, on ? 'work week' : 'week'), rest && plural(rest, 'day')].filter(Boolean).join(' and ');
+    $('when').textContent = left > 0 ? lastText + (weeks ? `. That's ${span}.` : ".")
+                          : left === 0 ? `${lastText}. This is it.` : `Since ${lastText}.`;
+
+    $('mode').hidden = left <= 0;
+    $('all').setAttribute('aria-pressed', !work);
+    $('work').setAttribute('aria-pressed', work);
+    $('cal').className = on ? 'work' : '';
+
+    // One row per month, one square per day
+    let html = '';
+    for (let y = START[0], m = START[1]; day(y, m, 1) <= last; m === 12 ? (y++, m = 1) : m++) {
+      html += `<div class="m"><b>${fmt(day(y, m, 1), {month: 'short'})}</b>`;
+      const len = day(y, m + 1, 1) - day(y, m, 1);
+      for (let d = 1; d <= len; d++) {
+        const k = day(y, m, d);
+        if (k < start || k > last) continue;
+        const c = [k < today && 'past', k === today && 'today', k === last && 'last', !works(k) && 'off'].filter(Boolean).join(' ');
+        html += `<i class="${c}" style="grid-column:${d + 1}" title="${fmt(k, {weekday: 'short', month: 'short', day: 'numeric'})}"></i>`;
+      }
+      html += '</div>';
+    }
+    $('cal').innerHTML = html;
+    $('cal').setAttribute('aria-label', `Calendar of days through ${lastText}, with past days filled in`);
+  }
+
+  function pick(w) {
+    work = w; shown = null;
+    try { localStorage.setItem('count', w ? 'work' : 'all'); } catch {}
+    draw();
+  }
+  $('all').onclick = () => pick(false);
+  $('work').onclick = () => pick(true);
+
+  function paint(id) {
+    if (!PALETTES.some(p => p[0] === id)) id = 'swiss';
+    document.documentElement.dataset.palette = id;
+    for (const b of $('palettes').children) b.setAttribute('aria-pressed', b.id === 'p-' + id);
+  }
+  $('palettes').innerHTML = PALETTES.map(([id, name, colors]) => `<button type="button" id="p-${id}"><span>${
+    colors.split(' ').map(c => `<i style="background:var(--${c})"></i>`).join('')}</span>${name}</button>`).join('');
+  for (const [id] of PALETTES) $('p-' + id).onclick = () => {
+    paint(id);
+    try { localStorage.setItem('palette', id); } catch {}
+  };
+  let saved;
+  try { saved = localStorage.getItem('palette'); } catch {}
+  paint(saved);
+
+  draw();
+  setInterval(draw, 30000);                              // rolls over at midnight
+  document.addEventListener('visibilitychange', draw);   // and when the tab wakes up
+}
+</script>
+</body>
+</html>
